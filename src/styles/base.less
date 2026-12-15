@@ -1,16 +1,261 @@
 * {
   box-sizing: border-box;
 }
-
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  background: #f6f8fc;
+  font:
+    14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    system-ui,
+    sans-serif;
+  color: #14213c;
 }
-
 button,
 input,
 select,
-textarea {
+textarea,
+.btn {
   font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #dae1ee;
+  padding: 8px 13px;
+  border-radius: 8px;
+  max-width: 100%;
+  transition: 0.15s;
+}
+input,
+textarea {
+  min-width: 0;
+}
+textarea {
+  resize: vertical;
+  width: 100%;
+}
+button,
+summary,
+.btn {
+  cursor: pointer;
+}
+button:hover:not(:disabled),
+.btn:hover {
+  border-color: #245dfa;
+  color: #245dfa;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+button.primary,
+.btn.primary {
+  background: #245dfa;
+  color: white;
+  border-color: #245dfa;
+  &:hover:not(:disabled) {
+    background: #154ce0;
+    color: white;
+  }
+}
+a {
+  text-decoration: none;
+  color: inherit;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 20px;
+}
+p,
+small {
+  color: #64738c;
+}
+p {
+  margin-top: 6px;
+}
+small {
+  font-size: 12px;
+}
+header,
+.row,
+.logo,
+.stages,
+.stages div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+header {
+  height: 68px;
+  background: white;
+  padding: 0 4%;
+  border-bottom: 1px solid #e7ebf2;
+  gap: 22px;
+  position: relative;
+  z-index: 4;
+}
+.logo {
+  font-size: 20px;
+  font-weight: 720;
+  letter-spacing: -0.7px;
+  white-space: nowrap;
+}
+.avatar {
+  background: #e4edff;
+  color: #2456d7;
+  font-weight: 600;
+  border-radius: 50%;
+  padding: 7px;
+  font-size: 13px;
+}
+.env {
+  position: relative;
+  summary {
+    list-style: none;
+    font-size: 13px;
+    color: #596882;
+  }
+  i {
+    display: inline-block;
+    background: #14b889;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin: 0 9px 2px 0;
+  }
+  .pop {
+    position: absolute;
+    right: 0;
+    top: 32px;
+    width: 210px;
+    padding: 18px;
+    background: white;
+    box-shadow: 0 6px 30px #19356722;
+    border-radius: 12px;
+    select {
+      width: 100%;
+      margin: 9px 0;
+    }
+  }
+}
+.panel {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #253b6404;
+  border: 1px solid #e4e9f2;
+  overflow: hidden;
+}
+.pad {
+  padding: 20px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stages {
+  justify-content: center;
+  color: #75829a;
+  gap: 0;
+  padding: 20px 0;
+  overflow: auto;
+  white-space: nowrap;
+  div + div:before {
+    content: '';
+    width: 6vw;
+    height: 1px;
+    background: #dae2ee;
+    margin: 0 12px 0 22px;
+  }
+  b {
+    border-radius: 50%;
+    width: 24px;
+    line-height: 24px;
+    text-align: center;
+    background: #e4e9f2;
+  }
+  .on {
+    color: #245dfa;
+    font-weight: 600;
+    b {
+      background: #245dfa;
+      color: white;
+    }
+  }
+}
+iframe {
+  width: 100%;
+  height: 100%;
+  background: white;
+  border: 0;
+}
+.error {
+  color: #ba3427;
+}
+.active,
+button.active {
+  background: #eef4ff;
+  color: #225bea;
+  border-color: #b7ceff;
+}
+@media (max-width: 800px) {
+  .stages {
+    justify-content: start;
+    padding-inline: 12px;
+  }
+  .crumb,
+  .avatar {
+    display: none;
+  }
+  header {
+    gap: 6px;
+  }
+  .logo {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main {
+    animation: enter 0.24s ease-out;
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      translate: 0 5px;
+    }
+  }
+}
+.crumb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header .env {
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .intake.panel {
+    padding: 18px;
+    overflow-wrap: anywhere;
+  }
+  .stages {
+    font-size: 12px;
+    div {
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    div + div:before {
+      display: none;
+    }
+  }
 }

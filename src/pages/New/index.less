@@ -1,0 +1,43 @@
+.intake {
+  max-width: 960px;
+  width: 94%;
+  margin: 20px auto;
+  padding: 32px;
+  .drop {
+    border: 1px dashed #9bbafd;
+    border-radius: 12px;
+    text-align: center;
+    padding: 90px 0;
+    background: #f7faff;
+    .btn {
+      margin-top: 24px;
+    }
+  }
+  .uploadIcon {
+    font-size: 32px;
+    margin: 0 auto 16px;
+    width: 56px;
+    border-radius: 16px;
+    color: #265efa;
+    background: #e6eeff;
+  }
+  .btn {
+    display: inline-block;
+    position: relative;
+    overflow: hidden;
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &:focus-within {
+      outline: 2px solid blue;
+    }
+  }
+  .original {
+    height: 44vh;
+    border: 1px solid #e5eafa;
+  }
+}

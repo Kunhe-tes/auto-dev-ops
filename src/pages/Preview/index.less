@@ -1,0 +1,51 @@
+.demo {
+  padding: 22px;
+  .row {
+    flex-wrap: wrap;
+  }
+  h2 {
+    margin: 12px 0 20px;
+  }
+  section,
+  .placeholder {
+    border: 1px solid #e3e9f3;
+    border-radius: 10px;
+    background: white;
+    min-width: 0;
+    padding: 18px;
+    overflow-wrap: anywhere;
+  }
+  .placeholder {
+    text-align: center;
+    padding: 18vh 0;
+    color: #7888a2;
+  }
+  .selected {
+    border-color: #5384fa;
+    box-shadow: 0 0 0 3px #dfeaff;
+  }
+  h3 {
+    margin-bottom: 14px;
+  }
+  .skeleton i {
+    display: block;
+    height: 16px;
+    border-radius: 5px;
+    background: #ecf0f7;
+    margin: 10px 0;
+    &:last-child {
+      width: 62%;
+    }
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    section:first-child {
+      grid-column: span 2;
+    }
+  }
+  label {
+    border-bottom: 1px solid #eef1f7;
+  }
+}

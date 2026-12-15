@@ -1,0 +1,123 @@
+.analysis {
+  max-width: 600px;
+  text-align: center;
+  margin: 12vh auto;
+  padding: 64px;
+  button {
+    margin-top: 20px;
+  }
+}
+.studio {
+  padding: 0 2%;
+  overflow-wrap: anywhere;
+  .guide {
+    margin: 4px 0 18px;
+    flex-wrap: wrap;
+    span:not(.error) {
+      color: #748098;
+    }
+  }
+  .workspace {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: clamp(215px, 17vw, 300px) minmax(0, 1fr) clamp(348px, 24vw, 450px);
+    height: calc(100vh - 248px);
+    min-height: 520px;
+  }
+  aside {
+    overflow: auto;
+    summary {
+      color: #60708c;
+    }
+    details button {
+      width: 100%;
+      text-align: left;
+      border: none;
+      margin-top: 4px;
+      padding-inline: 7px;
+    }
+  }
+  .canvas {
+    display: flex;
+    flex-direction: column;
+    .bar {
+      padding: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #e3e9f3;
+    }
+    button {
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    iframe {
+      min-height: 0;
+    }
+  }
+  .full {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    border-radius: 0;
+  }
+  .tabs {
+    display: flex;
+    border-block: 1px solid #e5eafa;
+    button {
+      flex: 1;
+      border-radius: 0;
+      border: none;
+      padding: 11px 0;
+      font-size: 13px;
+    }
+  }
+  .bubble,
+  .mine {
+    background: #f2f5fa;
+    padding: 12px;
+    border-radius: 12px;
+    align-self: start;
+  }
+  .mine {
+    background: #e9f1ff;
+    align-self: end;
+  }
+  .markdown h3 {
+    margin: 12px 0 5px;
+  }
+  footer {
+    padding: 13px 0;
+    color: #64738c;
+  }
+  @media (max-width: 1040px) {
+    .workspace {
+      grid-template-columns: 1fr;
+      height: auto;
+      aside {
+        max-height: 65vh;
+      }
+      .canvas {
+        height: 560px;
+      }
+      .full {
+        height: auto;
+      }
+    }
+  }
+}
+.studio .rail .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+}
+.studio .guide h2,
+.studio .guide > span {
+  max-width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio .guide span.error {
+  max-width: 100%;
+  white-space: normal;
+}

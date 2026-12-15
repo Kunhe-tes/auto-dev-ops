@@ -1,0 +1,133 @@
+.placement {
+  .heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 26px;
+    h3 {
+      margin: 0;
+    }
+    button {
+      background: none;
+      border: 0;
+      color: #245dfa;
+      padding: 2px;
+      font-size: 13px;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+  .menuList {
+    border: 1px solid #dfe6f1;
+    padding: 10px 12px;
+    border-radius: 12px;
+    max-height: 44vh;
+    overflow: auto;
+    margin: 12px 0;
+    user-select: none;
+    position: relative;
+    overflow-anchor: none;
+  }
+  .menuRow,
+  .inserted {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 12px;
+    min-height: 40px;
+    overflow-wrap: anywhere;
+    svg {
+      flex: none;
+    }
+  }
+  .menuRow svg {
+    color: #72849e;
+  }
+  .inserted {
+    background: #eaf2ff;
+    color: #2158d7;
+    border-radius: 8px;
+    &[tabindex='0'] {
+      cursor: grab;
+      touch-action: none;
+      &:hover {
+        background: #dae9ff;
+      }
+    }
+    &:focus-visible {
+      outline: 2px solid #3874ff;
+    }
+    strong {
+      flex: 1;
+    }
+    small {
+      background: #fff;
+      color: #245dfa;
+      border-radius: 5px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
+  }
+  .nested {
+    margin-left: 20px;
+    border-left: 1px solid #dbe4ef;
+    padding-left: 12px;
+    margin-bottom: 14px;
+  }
+  .marker {
+    position: relative;
+    height: 0;
+  }
+  .over {
+    z-index: 1;
+    &:before,
+    &:after {
+      content: '';
+      position: absolute;
+      background: #2462ff;
+    }
+    &:before {
+      height: 2px;
+      left: 0;
+      top: -1px;
+      right: 0;
+    }
+    &:after {
+      width: 8px;
+      height: 8px;
+      left: 0;
+      top: -4px;
+      border-radius: 50%;
+    }
+  }
+  .dragging {
+    cursor: grabbing;
+    .inserted[tabindex] {
+      opacity: 0.32;
+      cursor: grabbing;
+      outline: none;
+    }
+  }
+  .ghost {
+    position: fixed;
+    pointer-events: none;
+    background: #245dfa;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px #235bde33;
+    max-width: 170px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .currentPath {
+    font-size: 13px;
+    color: #63758e;
+    overflow-wrap: anywhere;
+    strong {
+      color: #245dfa;
+    }
+  }
+}
