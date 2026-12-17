@@ -4,9 +4,9 @@
 
 ## 1. 契约范围
 
-已确认的数据流为「获取项目 → 用户确认 → 一次提交 HTML、路由和菜单 → 外部分析 → 返回组件树和画布地址」。一期全部由 Mock 提供。本文的端点、字段、异步查询和消息格式是前端开发草案，尚未与真实外部平台联调。
+已确认的数据流为「获取项目 → 用户确认 → 一次提交 HTML、路由和菜单 → 外部分析 → 流式回答拆分方案 → 对话调整 → 确认生成骨架 → 返回画布地址」。菜单、创建任务、查询分析、对话调整与确认生成骨架使用同源 HTTP 接口。当前项目 ID 为 `p1`，其他研发流程仍由 Mock 提供。本文的端点、字段、异步查询和消息格式是前端开发草案，尚未与真实外部平台联调。
 
-- 业务组件调用统一接口模块。以同源 `/api` 为根路径，下表均省略此前缀。开发开关显式启用 Mock，生产默认关闭。真实请求失败不切换到 Mock。
+- 业务组件调用统一接口模块。以同源 `/api` 为根路径，下表均省略此前缀。开发开关显式启用 Mock，生产默认关闭。菜单读取按需求例外处理，失败时明确提示使用 Mock。
 - 除原型创建外，正文使用 JSON。成功直接返回描述的对象，空列表返回 `[]`。ID 为字符串，时间为带时区的 ISO 8601 字符串。外部数据按 `unknown` 校验。
 - 下文 `T` 代表 `/tasks/{taskId}`，`C` 代表 `T/components/{componentId}`。路径中的 ID 取自响应，不能用名称或数组下标替代。
 - 创建、重试分析、启动开发、微调和整页锁定使用 `Idempotency-Key` 请求头。同一操作的网络重试复用键和内容，返回原结果。相同键不同内容返回 409，用户修改输入或主动重新执行时使用新键。
@@ -17,7 +17,7 @@
 | 编号 | 方法与路径 | 响应 | 使用时机 |
 | --- | --- | --- | --- |
 | P1 | GET `/projects/current` | `{ id, name, framework }` | 点击新页面开发，示例项目名为 `auto-dev-ops` |
-| P2 | GET `/projects/{projectId}/menus` | `MenuNode[]` | 取到项目 ID 后与 P3 并行 |
+| P2 | GET `/projects/{projectId}/menus` | `MenuNode[]` | 进入新页面开发时读取，可手动重试 |
 | P3 | GET `/projects/{projectId}/routes` | `{ path: string }[]` | 校验业务路由是否已存在 |
 
 ```ts
@@ -37,12 +37,29 @@ interface PageConfig {
   pageName: string
   routePath: string
   menu: MenuPlacement & { name: string }
+  menuSource: 'api' | 'mock'
+  menus: OrderedMenu[]
+}
+
+interface OrderedMenu extends Omit<MenuNode, 'children' | 'path'> {
+  sort: number
+  path?: string | null
+  parentId?: string | null
+  children: OrderedMenu[]
 }
 ```
 
-`parentId` 由选中节点所在层级推导，根级为 `null`。仅空树允许 `first`。选择目录作为参照时仍为同级插入。预览使用树的副本，无菜单或路由写接口。路由校验按去除首尾空白和非根路径末尾斜杠后的值比较，提交时再次检查冲突。
+`parentId` 由选中节点所在层级推导，根级为 `null`。仅空树允许 `first`。选择目录作为参照时仍为同级插入。确认时复制完整树，保留已有元数据，按当前顺序重算每层从 1 开始的 sort。新节点使用 new- 加请求幂等键作为临时 ID，path 与 routePath 相同。路由校验按去除首尾空白和非根路径末尾斜杠后的值比较，提交时再次检查冲突。
 
 ## 3. 联合提交与异步分析
+
+### 请求与降级
+
+P2 接收数组或 `{ data: [...] }`，按返回的数组顺序展示。数字 ID 转为字符串，缺少 children 的叶子按空数组处理。空数组有效。网络错误、8 秒超时、非成功状态或无效树触发模拟菜单，用户可以重新读取。接口菜单中的路径也参与冲突校验。
+
+T1 接受直接返回或 data 包装的 taskId。提交失败保留表单，重新提交相同配置复用幂等键。后端应将 `menuSource: "mock"` 视为模拟配置，禁止用它覆盖正式菜单。
+
+本地开发配置 `VITE_API_PROXY_TARGET` 后，Vite 将请求转发到该地址。未配置代理且开发 Mock 开启时，Vite 提供任务回执、分析、树调整和骨架生成的模拟响应。生产环境需部署同源 /api 转发。
 
 ### T1 创建研发任务
 
@@ -54,6 +71,11 @@ const config: PageConfig = {
   pageName: '客户管理',
   routePath: '/customers',
   menu: { name: '客户管理', parentId: null, referenceMenuId: 'home', position: 'after' },
+  menuSource: 'api',
+  menus: [
+    {id:'home',name:'Home',path:'/',sort:1,children:[]},
+    {id:'new-example',name:'客户管理',path:'/customers',parentId:null,sort:2,children:[]},
+  ],
 }
 
 const body = new FormData()
@@ -80,16 +102,16 @@ Mock 校验文件可读、非空白、扩展名和大小上限 2,000,000 字节�
 | --- | --- | --- | --- |
 | T2 | GET `/tasks?projectId=p1` | 项目筛选可省略 | 按更新时间倒序的 `TaskSummary[]` |
 | T3 | GET `T` | 进入工作台或恢复任务 | `TaskDetail` |
-| T4 | GET `T/analysis/{analysisId}` | 查询指定分析批次 | 下方分析结果 |
+| T4 | GET `T/analysis/{analysisId}` | 订阅指定分析批次 | SSE 首轮回答，兼容旧 JSON |
 | T5 | POST `T/analysis` | `{ previousAnalysisId }`，仅失败或无可用结果时 | 202，同 T1，任务 ID 不变，分析 ID 更新 |
-| T6 | GET `T/components` | 分析完成后按需刷新 | `{ groups: ComponentGroup[] }` |
-| T7 | PUT `T/components` | `{ groups: [{ id, items: [{ id, name }] }] }`，数组顺序即展示顺序 | `TaskDetail`，确认拆分并进入布局 |
-| T8 | PUT `T/layout` | `{ layout: "stack" 或 "split" }`，确认布局 | `TaskDetail`，进入开发 |
+| T6 | GET `T/components` | 缺少分析 ID 时使用 | 同 T4 |
+| T6a | POST `T/components/messages` | `{ initial, history, message, tree?, previous? }` | SSE 后续回答 |
+| T7 | PUT `T/components` | `{ initial, history, tree? }`，确认并生成骨架 | `{ previewUrl, tree? }`，成功后进入组件拆分预览 |
 | T9 | POST `T/acceptance` | `{ versions: { "f": 2, "r": 1, "b": 1 } }` | `TaskDetail`，记录锁定清单与时间 |
-| T10 | POST `T/reopen-split` | 仅布局确认前可用 | `TaskDetail`，返回拆分并保留上次名称和顺序 |
+| T10 | POST `T/reopen-split` | 仅首次生成需求规格前可用 | `TaskDetail`，返回拆分并保留上次名称和顺序 |
 
 ```ts
-type Stage = 'upload' | 'split' | 'layout' | 'development' | 'acceptance' | 'locked'
+type Stage = 'upload' | 'review' | 'split' | 'development' | 'acceptance' | 'locked'
 type ComponentStatus = 'draft' | 'spec' | 'tickets' | 'run' | 'failed' | 'preview' | 'accepted'
 
 interface TaskSummary {
@@ -107,7 +129,6 @@ interface TaskDetail extends TaskSummary {
   analysisId: string
   previewUrl: string | null
   groups: ComponentGroup[]
-  layout: 'stack' | 'split' | null
   lockedVersions: Record<string, number> | null
   lockedAt: string | null
   events: { at: string; text: string }[]
@@ -130,7 +151,27 @@ interface ComponentSummary {
 }
 ```
 
-`upload` 覆盖分析等待和失败，`locked` 是第五步的完成态。T7 只接受原组件集合的重命名和组内排序，不可改变 ID、依赖或分组。T9 校验组件集合完整且版本与当前已验收版本逐一相符。若有变更，返回 409 并刷新任务，不能锁定过期清单。
+### 拆分确认页与骨架预览
+
+- T1 提交 HTML、菜单及路由后由服务端启动模型分析，前端凭任务 ID 进入拆分助手。存在分析 ID 时请求 T4，否则请求 T6。重连同一批次应重放完整回答。旧 JSON 的 pending 和 running 状态沿用轮询，完成后可返回 reply 或结构数据。
+- T4、T6、T6a 使用 `text/event-stream`，UTF-8 编码。每个事件以空行结束。delta.text 可在任意位置切分 Markdown 正文。前端按顺序拼接后实时渲染，历史记录保留原文。前端不从回答推断组件树。以下为一次回答示例。
+
+```text
+data: {"type":"delta","text":"页面结构\n"}
+
+data: {"type":"delta","text":"  - ReportFilters 全局报表筛选"}
+
+data: {"type":"done","taskId":"task1"}
+
+```
+
+- done 可附带最新完整 tree，首轮也可附带 previewUrl。若没有 tree，本轮仅保存回答，T7 必须返回最终树。收到 `{"type":"error","message":"分析失败"}` 或意外缺失 done 视为失败，丢弃未完成内容。
+- 用户主动停止时，前端中止当前请求并保存已显示的 Markdown。首轮用 `initialStopped: true` 标记，后续轮次在对应 history 项附加 `stopped: true`。服务端应在连接断开时取消上游生成，后续请求只将已停止的回答作为对话上下文，保留最后一次完整方案。
+- 树节点使用稳定的字符串 `id`、`name`、可选英文组件名 `componentName`（如 `ReportFilters`，与中文 `name` 同行展示，缺省时仅显示 `name`）、可选 `description`、`children` 和 `dependencies`。有子节点的项用于分组，叶子参与开发验收。依赖应指向其他叶子且无环。保留后端业务扩展字段。演示组件的 `kind` 为 0、1、2，其他组件按通用模板展示。
+- initial 为首轮回答，history 是按时间排列的 `{ text, reply }` 数组。T6a 另带本轮 message。Mock 支持按名称改名、添加、删除、拆分、组内排序及通过 previous 快照撤销。
+- T7 只在用户点击「确认拆分并开始需求澄清」时调用。相同版本失败重试复用幂等键。返回的 `previewUrl` 优先，也可复用分析结果中的地址。仅允许同源或 `VITE_PREVIEW_ORIGINS` 列出的 HTTP(S) 来源，多个来源以逗号分隔。iframe 使用对应 origin 及任务 ID 通信。进入「组件拆分」后自动展示当前组件的澄清问题，生成首份规格后进入 development。工作台不再调用 T7，修改方案需返回独立确认页。
+
+T9 校验组件集合完整且版本与当前已验收版本逐一相符。若有变更，返回 409 并刷新任务，不能锁定过期清单。
 
 ### 分析结果示例（T4）
 
@@ -141,7 +182,7 @@ interface ComponentSummary {
   "taskId": "t1",
   "analysisId": "a1",
   "status": "completed",
-  "stage": "split",
+  "stage": "review",
   "previewUrl": "/mock-preview/t1",
   "groups": [
     {
@@ -163,20 +204,26 @@ interface ComponentSummary {
 }
 ```
 
-进入拆分前校验组件非空、ID 唯一、依赖存在且无环、预览地址符合允许范围。空结果或结构异常显示不可用原因，保留任务供重试。T4 已返回完整树时直接复用，避免紧接着再调用 T6。
+展示树前校验组件非空、ID 唯一、依赖存在且无环。生成后校验预览地址。空结果或结构异常显示不可用原因，保留任务供重试。T4 已返回完整树时直接复用，避免紧接着再调用 T6。
 
 建议每次响应结束后间隔 2 秒再查，等待 60 秒后暂停并提供「继续查询」。超时不等同分析失败。切换任务或离开页面时取消轮询，丢弃任务 ID、分析 ID 或开发批次不匹配的响应。
 
 ## 4. 组件研发与版本
 
-C1 返回当前组件详情。除 C11 的总结草稿外，C2 至 C12 成功均返回组件详情。C8 在详情中提供本轮 `runId`，C9 用于查询执行中的进度。每次状态变更后同步组件树摘要和阶段。
+C2 按任务和组件 ID 隔离对话。选中没有记录的草稿组件时发送 `start`，此时 text 为空。用户输入后发送 `answer`。component 包含 id、name、description 与 dependencies。initial 与 history 仅取自当前组件，历史轮次包含 text、reply 和可选 stopped。后端据此调用模型，凭据由服务端管理。
+
+- 复用 T6a 的 SSE 格式，done 可附带 taskId、componentId 和 canConfirm。兼容 JSON 的 reply。若未返回 canConfirm，首轮用户消息得到完整回复后允许确认。
+- 切换组件时保留原连接，按发起请求的组件 ID 更新。主动停止会断开当前请求并记录部分回复，已停止轮次不进入规格。异常中断保留输入，允许重试。
+- 本地开发环境使用 Vite 模拟 C2，无真实推理。C3 清空和 C4 规格生成仍由本地 Mock 处理。配置代理后 C2 请求转发到后端。
+
+C1 返回当前组件详情。除 C11 的总结草稿外，C3 至 C12 成功均返回组件详情。C8 在详情中提供本轮 `runId`，C9 用于查询执行中的进度。每次状态变更后同步组件树摘要和阶段。
 
 | 编号 | 方法与路径 | 输入 | 作用 |
 | --- | --- | --- | --- |
 | C1 | GET `C` | 无 | 获取 `ComponentDetail` |
-| C2 | POST `C/messages` | `{ action: "start" }` 或 `{ action: "answer", text }` | 启动澄清或回答，返回建议和是否可确认 |
+| C2 | POST `C/messages` | `{ action, pageName, component, text, initial?, initialStopped?, history }` | SSE 模型回答，结束事件可返回 `canConfirm` |
 | C3 | DELETE `C/messages` | 用户已二次确认 | 清空当前对话，草稿阶段重置未确认答案 |
-| C4 | POST `C/spec` | 已完成必答项 | 生成规格并进入 `spec` |
+| C4 | POST `C/spec` | 当前组件已有完整问答且允许确认 | 生成规格并进入 `spec` |
 | C5 | PUT `C/spec` | `{ markdown }`，非空 | 内容变化后回到 `spec`，旧预览保留 |
 | C6 | POST `C/tickets` | 已确认当前规格 | 生成任务，进入 `tickets` |
 | C7 | POST `C/tune` | `{ text, version }` | 应用受支持的微调，未命中仅记录对话 |
@@ -208,7 +255,7 @@ interface ComponentDetail extends ComponentSummary {
 
 ## 5. 画布通信
 
-上传文件用独立的静态沙箱预览，不注册研发消息。开发预览使用 T4 或 T3 的 `previewUrl`。示例地址表示独立的 Mock 画布，部署于子路径时需返回包含部署前缀的地址，不使用用户填写的业务路由。
+上传文件用独立的静态沙箱预览，不注册研发消息。开发预览使用 T7 或 T4 的 `previewUrl`。示例地址表示独立的 Mock 画布，部署于子路径时需返回包含部署前缀的地址，不使用用户填写的业务路由。
 
 建议消息格式为 `{ version: 1, type, taskId, payload }`。父窗口收到就绪消息后同步当前选中项，刷新 iframe 后重新同步。
 
@@ -217,7 +264,6 @@ interface ComponentDetail extends ComponentSummary {
 | 画布 → 工作台 | `PREVIEW_READY` | `{}` | 当前任务画布可交互 |
 | 工作台 → 画布 | `SELECT_COMPONENT` | `{ componentId }` | 定位组件 |
 | 画布 → 工作台 | `COMPONENT_SELECTED` | `{ componentId }` | 更新选中项与控制台，避免回发循环 |
-| 工作台 → 画布 | `PREVIEW_LAYOUT` | `{ layout }` | 临时预览布局，T8 才保存 |
 | 工作台 → 画布 | `REFRESH_PREVIEW` | `{}` | 重新读取最新预览 |
 | 画布 → 工作台 | `EXIT_VIEWER` | `{}` | 退出用户视角，不改变验收记录 |
 | 画布 → 工作台 | `PREVIEW_ERROR` | `{ message }` | 显示失败与重试入口 |

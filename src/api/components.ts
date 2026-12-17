@@ -1,26 +1,21 @@
-import { questions, type Part } from './index'
+import type { Part } from './index'
 
 // Mock component service. Changes apply to the task draft, committed by save().
 function facts(p: Part) {
-  return p.answers.map((v, i) => '- ' + (questions[p.kind][i]?.[0] || '补充：') + v).join('\n')
+  return p.answers.map((v) => '- ' + v).join('\n')
 }
 export function summarize(p: Part) {
   return [
     p.knowledge,
     '## 本轮总结',
     facts(p),
-    ...p.messages.filter((m) => m.startsWith('我：')).slice(p.answers.length),
+    ...p.messages.filter((m) => m.startsWith('我：')),
   ].join('\n')
 }
 export function message(text: string) {
   return (p: Part) => {
     p.messages.push('我：' + text)
-    if (p.status === 'draft') {
-      p.answers.push(text)
-      p.messages.push(questions[p.kind][p.answers.length]?.[0] || '已记录，可以确认需求。')
-      return
-    }
-    const match = [/搜索/, /紧凑|标准|恢复/, /已跟进/][p.kind].test(text)
+    const match = [/搜索/, /紧凑|标准|恢复/, /已跟进/, /紧凑|标准|恢复/][p.kind].test(text)
     const tuned = !/标准|恢复/.test(text)
     if (match && p.tuned !== tuned) {
       p.tuned = tuned
@@ -34,7 +29,12 @@ export function message(text: string) {
   }
 }
 export function generateSpec(p: Part) {
-  const check = ['查询和重置能更新列表', '展示筛选结果并可勾选', '未勾选时按钮禁用'][p.kind]
+  const check = [
+    '查询和重置能更新列表',
+    '展示筛选结果并可勾选',
+    '未勾选时按钮禁用',
+    '展示内容符合已确认的交互要求',
+  ][p.kind]
   p.spec = [
     '# ' + p.name,
     '## 数据与联动',

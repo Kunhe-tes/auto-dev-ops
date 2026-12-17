@@ -18,9 +18,9 @@ export function Header({ name }: { name?: string }) {
             模拟环境⌄
           </summary>
           <div className="pop">
-            模拟场景
+            <label htmlFor="mock-scenario">模拟场景</label>
             <select
-              aria-label="模拟场景"
+              id="mock-scenario"
               defaultValue={scenario() || ''}
               onChange={(e) => {
                 sessionStorage.setItem('devops-scenario', e.target.value)
@@ -66,12 +66,13 @@ export function Header({ name }: { name?: string }) {
     </header>
   )
 }
-export function Steps({ phase }: { phase: number }) {
+export function Steps({ phase }: { phase: number | 'review' }) {
+  const current = phase === 'review' ? 1 : phase
   return (
     <div className="stages">
       {phases.slice(0, 5).map((name, i) => (
-        <div key={name} className={i <= phase ? 'on' : ''}>
-          <b>{i < phase ? '✓' : i + 1}</b>
+        <div key={name} className={i <= current ? 'on' : ''}>
+          <b>{i < current ? '✓' : i + 1}</b>
           {name}
         </div>
       ))}

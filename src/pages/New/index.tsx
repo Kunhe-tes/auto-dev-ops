@@ -12,6 +12,7 @@ export default function New() {
   const [open, toggle] = useState(false)
   const token = useRef(0)
   function init() {
+    set(undefined)
     show('')
     const n = ++token.current
     project()
@@ -20,7 +21,11 @@ export default function New() {
           set(p)
         }
       })
-      .catch((e) => show(e.message))
+      .catch((e) => {
+        if (n === token.current) {
+          show(e.message)
+        }
+      })
   }
   useEffect(init, [])
   async function choose(f?: File) {
@@ -59,6 +64,11 @@ export default function New() {
             <p>
               当前项目　<b>{info.name}</b>　·　React　 /　{info.routes.length} 条已有路由
             </p>
+            {info.menuSource === 'mock' && (
+              <div role="status">
+                菜单接口不可用，已使用模拟菜单。 <button onClick={init}>重新获取菜单</button>
+              </div>
+            )}
             <div
               className={file ? 'row' : 'drop'}
               onDragOver={(e) => e.preventDefault()}
@@ -112,7 +122,9 @@ export default function New() {
               </div>
             )}
             <div className="row">
-              <small className="grow">静态预览禁用脚本与外部资源。模拟分析将返回示例组件树。</small>
+              <small className="grow">
+                静态预览禁用脚本与外部资源。提交后可查看和调整拆分方案。
+              </small>
               <button className="primary" disabled={!file} onClick={() => toggle(true)}>
                 配置页面信息 →
               </button>

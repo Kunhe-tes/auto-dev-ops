@@ -7,8 +7,21 @@
     margin-top: 20px;
   }
 }
+@media (min-width: 1041px) {
+  .studioPage {
+    display: grid;
+    height: 100vh;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .studio {
-  padding: 0 2%;
+  padding: 0 2% 16px;
   overflow-wrap: anywhere;
   .guide {
     margin: 4px 0 18px;
@@ -21,8 +34,7 @@
     display: grid;
     gap: 16px;
     grid-template-columns: clamp(215px, 17vw, 300px) minmax(0, 1fr) clamp(348px, 24vw, 450px);
-    height: calc(100vh - 248px);
-    min-height: 520px;
+    grid-template-rows: minmax(0, 1fr);
   }
   aside {
     overflow: auto;
@@ -84,14 +96,10 @@
   .markdown h3 {
     margin: 12px 0 5px;
   }
-  footer {
-    padding: 13px 0;
-    color: #64738c;
-  }
   @media (max-width: 1040px) {
     .workspace {
       grid-template-columns: 1fr;
-      height: auto;
+      grid-template-rows: auto;
       aside {
         max-height: 65vh;
       }
@@ -110,7 +118,7 @@
   z-index: 1;
   background: white;
 }
-.studio .guide h2,
+.studio .guide > h2,
 .studio .guide > span {
   max-width: 32%;
   overflow: hidden;
@@ -120,4 +128,76 @@
 .studio .guide span.error {
   max-width: 100%;
   white-space: normal;
+}
+
+.studio aside details details {
+  padding-left: 12px;
+  margin-top: 6px;
+}
+
+.studio .rail:has(> .reviewChat) {
+  display: flex;
+  flex-direction: column;
+  > .pad {
+    padding: 14px 16px;
+    max-height: 25%;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  > .tabs {
+    flex-shrink: 0;
+  }
+  @media (max-width: 1040px) {
+    height: 620px;
+    max-height: max(520px, 80dvh);
+  }
+}
+.studio .rail > .reviewChat {
+  flex: 1;
+  min-height: 320px;
+  border: none;
+  box-shadow: none;
+  .reviewBar {
+    padding: 10px 14px;
+    border: none;
+    gap: 6px;
+    h2 {
+      font-size: 14px;
+    }
+    .spark {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+    }
+    svg {
+      width: 16px;
+    }
+    button {
+      margin-left: auto;
+      padding: 4px 6px;
+      border: none;
+      font-size: 12px;
+      color: #536581;
+    }
+    small {
+      margin: 0;
+    }
+  }
+  .conversation {
+    min-height: 90px;
+    padding: 4px 14px 12px;
+  }
+  .compose {
+    padding: 8px 12px 12px;
+  }
+  form {
+    padding: 9px 10px;
+    small {
+      font-size: 11px;
+    }
+  }
+  .confirmSpec {
+    width: 100%;
+    margin-top: 10px;
+  }
 }

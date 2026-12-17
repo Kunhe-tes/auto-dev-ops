@@ -1,0 +1,47 @@
+.pageSettingsTrigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-left: -4px;
+  border: 0;
+  background: transparent;
+  color: #62728b;
+  &:hover {
+    background: #e6eeff;
+  }
+}
+.pageSettings {
+  width: min(480px, 92vw);
+  padding: 24px;
+  border: none;
+  border-radius: 16px;
+  color: #14213c;
+  box-shadow: 0 20px 70px #14213c30;
+  &::backdrop {
+    background: #14213c66;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px 24px;
+    margin: 20px 0;
+    padding: 20px 0;
+    border-block: 1px solid #e5ebf4;
+  }
+  dt {
+    color: #64738c;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  code {
+    color: #2158d7;
+  }
+  form {
+    text-align: right;
+  }
+}

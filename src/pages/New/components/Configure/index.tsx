@@ -70,12 +70,13 @@ export default function Configure({
     if (request.current.json !== json) {
       request.current = { json, id: crypto.randomUUID() }
     }
-    const form = new FormData()
-    form.append('prototype', file)
-    form.append('config', json)
     setBusy(true)
     try {
-      go('/development/' + (await submit(form, request.current.id)))
+      go(
+        '/development/' +
+          (await submit(file, config, request.current.id, info, placement.directory)) +
+          '/review',
+      )
     } catch (e) {
       setBusy(false)
       setError(e instanceof Error ? e.message : '提交失败，请重试')
@@ -136,6 +137,9 @@ export default function Configure({
               菜单名称
               <input required value={menu} onChange={(e) => setMenu(e.target.value)} />
             </label>
+          )}
+          {info.menuSource === 'mock' && (
+            <small role="status">正在使用模拟菜单。提交内容会标记为模拟数据。</small>
           )}
           <MenuPosition
             nodes={info.tree}

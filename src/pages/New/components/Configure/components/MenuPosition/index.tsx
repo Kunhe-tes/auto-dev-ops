@@ -192,7 +192,6 @@ export default function MenuPosition({ nodes, name, value, onChange, disabled }:
             </svg>
           )}
           <strong>{label}</strong>
-          <small>新增</small>
         </div>
       )
     }
@@ -251,7 +250,7 @@ export default function MenuPosition({ nodes, name, value, onChange, disabled }:
       </div>
       <p>
         {nodes.length
-          ? '拖动蓝色菜单调整位置，也可以选中后用 ↑ ↓ 移动。'
+          ? '拖动蓝色菜单，调整新页面的显示位置。'
           : '当前没有菜单，新页面将作为第一个菜单。'}
       </p>
       <div ref={list} className={'menuList' + (drag ? ' dragging' : '')}>

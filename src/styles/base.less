@@ -164,7 +164,7 @@ header {
 }
 .stages {
   justify-content: center;
-  color: #75829a;
+  color: #586984;
   gap: 0;
   padding: 20px 0;
   overflow: auto;
@@ -257,5 +257,14 @@ header .env {
     div + div:before {
       display: none;
     }
+  }
+}
+
+@media (max-width: 800px) {
+  header .logo,
+  header .env summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

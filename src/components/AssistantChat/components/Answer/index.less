@@ -1,0 +1,127 @@
+.reviewChat .chatAnswer {
+  color: #304056;
+  line-height: 1.75;
+  margin-bottom: 18px;
+  &:last-child,
+  > :last-child {
+    margin-bottom: 0;
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  p {
+    margin: 0 0 10px;
+    color: inherit;
+    white-space: pre-wrap;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 18px 0 8px;
+    line-height: 1.5;
+    color: #14213c;
+    font-size: 15px;
+  }
+  h1 {
+    font-size: 20px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  ul,
+  ol {
+    margin: 6px 0 12px;
+    padding-left: 1.6em;
+  }
+  li {
+    margin: 3px 0;
+    &::marker {
+      color: #506c9c;
+    }
+    ul,
+    ol {
+      margin: 3px 0;
+    }
+    p {
+      margin-bottom: 4px;
+    }
+  }
+  .task-list-item {
+    list-style: none;
+  }
+  input[type='checkbox'] {
+    accent-color: #245dfa;
+    margin-left: -1.4em;
+  }
+  code {
+    font:
+      0.93em/1.6 ui-monospace,
+      Menlo,
+      Consolas,
+      monospace;
+    background: #edf2fb;
+    color: #214da7;
+    padding: 2px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    margin: 10px 0 14px;
+    overflow-x: auto;
+    padding: 14px 16px;
+    background: #19263b;
+    color: #edf3ff;
+    border-radius: 10px;
+    code {
+      padding: 0;
+      background: none;
+      color: inherit;
+      font-size: 13px;
+    }
+  }
+  blockquote {
+    border-left: 3px solid #b1c8fb;
+    padding-left: 14px;
+    margin: 12px 0;
+    color: #536681;
+  }
+  a {
+    color: #2157cd;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  hr {
+    margin: 16px 0;
+    border: none;
+    border-top: 1px solid #dae1ee;
+  }
+  .tableScroll {
+    overflow-x: auto;
+    margin: 12px 0;
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 6px 12px;
+    border: 1px solid #dae1ee;
+  }
+  th {
+    background: #f5f8fc;
+  }
+  &.streaming > :last-child:after {
+    content: '';
+    display: inline-block;
+    height: 1em;
+    width: 2px;
+    vertical-align: middle;
+    margin-left: 4px;
+    background: #497dff;
+  }
+}

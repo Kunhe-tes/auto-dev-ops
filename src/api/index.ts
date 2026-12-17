@@ -1,5 +1,8 @@
+import { type Conversation, type SplitReview, parseTree, components, legacyTree } from './tree'
+
+import { loadMenus, orderedMenus, createTask } from './menus'
 export const mock = import.meta.env.DEV && import.meta.env.VITE_DEVOPS_MOCK !== 'false'
-export const phases = ['上传原型', '组件拆分', '骨架布局', '组件开发', '整页验收', '已完成']
+export const phases = ['上传原型', '拆分确认', '组件拆分', '组件开发', '整页验收', '已完成']
 export const statuses = {
   draft: '待澄清',
   spec: '待确认',
@@ -17,23 +20,10 @@ export const steps = [
   '验证组件联动',
   '更新开发预览',
 ]
-export const questions = [
-  [
-    ['关键词如何匹配？', '模糊匹配', '精确匹配'],
-    ['修改条件后如何处理页码？', '回到第一页', '保留页码'],
-  ],
-  [
-    ['每页显示多少条？', '10 条', '20 条'],
-    ['无结果时如何提示？', '显示重置入口', '仅提示无结果'],
-  ],
-  [
-    ['选择范围？', '仅当前页', '跨页保留'],
-    ['批量处理需要确认吗？', '二次确认', '直接处理'],
-  ],
-]
 export interface Menu {
   id: string
   name: string
+  path?: string | null
   children: Menu[]
 }
 export interface Config {
@@ -52,10 +42,12 @@ export interface Part {
   name: string
   description: string
   kind: number
+  dependencies?: string[]
   dep: string
   status: keyof typeof statuses
   version: number
   accepted: number
+  clarification?: Conversation & { canConfirm?: boolean }
   answers: string[]
   messages: string[]
   spec: string
@@ -68,11 +60,15 @@ export interface Part {
 }
 export interface Task extends Config {
   id: string
+  review?: SplitReview
+  analysisId?: string
+  analysisPreview?: string
+  menuLocation?: string
   fileName: string
   phase: number
   updated: number
   analysis: number
-  layout: string
+  layout?: string
   parts: Part[]
   event: string
   locked: Record<string, number>
@@ -83,7 +79,7 @@ const key = 'auto-dev-ops:p1:tasks:v1'
 
 export const originals = new Map<string, string>()
 export function scenario() {
-  return sessionStorage.getItem('devops-scenario')
+  return mock ? sessionStorage.getItem('devops-scenario') : null
 }
 function fresh(config: Config, id: string, fileName: string): Task {
   const parts: Part[] = ['筛选条件', '结果列表', '批量操作'].map((name, kind) => ({
@@ -112,7 +108,6 @@ function fresh(config: Config, id: string, fileName: string): Task {
     phase: 0,
     analysis: Date.now(),
     updated: Date.now(),
-    layout: 'stack',
     parts,
     event: '已提交原型',
     locked: {},
@@ -129,7 +124,8 @@ function valid(t: Task) {
     typeof t.fileName === 'string' &&
     typeof t.menu?.name === 'string' &&
     typeof t.previewUrl === 'string' &&
-    /^[a-z0-9-]+$/i.test(t.id) &&
+    /^[-\w]+$/.test(t.id) &&
+    (t.menuLocation === undefined || typeof t.menuLocation === 'string') &&
     typeof t.event === 'string' &&
     typeof t.error === 'string' &&
     Number.isFinite(t.analysis) &&
@@ -137,6 +133,20 @@ function valid(t: Task) {
     t.parts.every(
       (p) =>
         p &&
+        (!p.clarification ||
+          (typeof p.clarification.initial === 'string' &&
+            (p.clarification.initialStopped === undefined ||
+              typeof p.clarification.initialStopped === 'boolean') &&
+            (p.clarification.canConfirm === undefined ||
+              typeof p.clarification.canConfirm === 'boolean') &&
+            Array.isArray(p.clarification.messages) &&
+            p.clarification.messages.every(
+              (m) =>
+                m &&
+                typeof m.text === 'string' &&
+                typeof m.reply === 'string' &&
+                (m.stopped === undefined || typeof m.stopped === 'boolean'),
+            ))) &&
         typeof p.description === 'string' &&
         typeof p.feedback === 'string' &&
         Number.isFinite(p.start) &&
@@ -145,15 +155,17 @@ function valid(t: Task) {
     Number.isFinite(t.updated) &&
     Number.isInteger(t.phase) &&
     !!phases[t.phase] &&
-    t.parts.length === 3 &&
-    new Set(t.parts.map((p) => p.id)).size === 3 &&
+    (t.parts.length > 0 ||
+      (t.phase === 0 && (!!t.review?.initial || t.review?.initialStopped === true))) &&
+    new Set(t.parts.map((p) => p.id)).size === t.parts.length &&
     t.parts.every(
       (p) =>
         p.kind >= 0 &&
-        p.kind < 3 &&
+        p.kind <= 3 &&
         Number.isInteger(p.kind) &&
-        p.id === 'frb'[p.kind] &&
-        p.dep === ['', 'f', 'r'][p.kind] &&
+        typeof p.id === 'string' &&
+        typeof p.dep === 'string' &&
+        (!p.dependencies || Array.isArray(p.dependencies)) &&
         typeof p.name === 'string' &&
         Object.hasOwn(statuses, p.status) &&
         Number.isInteger(p.version) &&
@@ -165,36 +177,100 @@ function valid(t: Task) {
     )
   )
 }
-function read(): Task[] {
-  if (!mock) {
+function restore(t: Task): Task[] {
+  try {
+    if (!valid(t)) {
+      return []
+    }
+    for (const part of t.parts) {
+      if (!part.clarification && part.status === 'draft' && part.messages.length) {
+        const [initial, ...history] = part.messages
+        part.clarification = {
+          initial,
+          messages: part.answers.map((text, i) => ({ text, reply: history[i * 2 + 1] ?? '' })),
+        }
+        part.messages = []
+      }
+    }
+    // Older tasks used 1 for skeleton preview and 2 for layout selection.
+    if (t.phase === 1 || t.phase === 2) {
+      t.phase = 2
+      if (/布局|返回拆分/.test(t.event)) {
+        t.event = '组件拆分'
+      }
+    }
+    if (t.review) {
+      if (
+        (t.review.initial !== undefined && typeof t.review.initial !== 'string') ||
+        (t.review.initialStopped !== undefined && typeof t.review.initialStopped !== 'boolean')
+      ) {
+        return []
+      }
+      const tree =
+        t.phase === 0 &&
+        (t.review.initial || t.review.initialStopped === true) &&
+        Array.isArray(t.review.tree) &&
+        !t.review.tree.length
+          ? []
+          : parseTree(t.review.tree)
+      const ids = components(tree).map((p) => p.id)
+      if (
+        ids.length !== t.parts.length ||
+        !t.parts.every((p, i) => p.id === ids[i]) ||
+        !Array.isArray(t.review.messages) ||
+        !t.review.messages.every(
+          (m) =>
+            typeof m.text === 'string' &&
+            typeof m.reply === 'string' &&
+            (m.stopped === undefined || typeof m.stopped === 'boolean'),
+        )
+      ) {
+        return []
+      }
+      if (t.review.previous) {
+        t.review.previous = parseTree(t.review.previous)
+      }
+      t.review.tree = tree
+    } else if (t.phase === 0 && t.analysisId === undefined && !t.error) {
+      t.phase = 0
+      t.review = { tree: legacyTree(t.parts), messages: [] }
+    }
+    return [t]
+  } catch {
     return []
   }
+}
+function read(): Task[] {
   try {
     const raw = localStorage.getItem(key)
     if (raw) {
       const items = JSON.parse(raw)
       if (Array.isArray(items)) {
-        return items
-          .filter(valid)
-          .map((t) => ({ ...t, previewUrl: import.meta.env.BASE_URL + 'mock-preview/' + t.id }))
+        return items.flatMap(restore)
       }
     }
   } catch {
     return []
   }
-  const samples = ['客户管理', '订单中心', '数据概览'].map((pageName, i) => {
+  if (!mock) {
+    return []
+  }
+  const samples = ['客户管理', '订单中心', '数据概览', '客户查询'].map((pageName, i) => {
     const t = fresh(
       {
         pageName,
         projectId: 'p1',
-        routePath: ['/customers', '/orders', '/overview'][i],
+        routePath: ['/customers', '/orders', '/overview', '/demo-customer-search'][i],
         menu: { name: pageName, parentId: null, referenceMenuId: 'home', position: 'after' },
       },
       'demo' + i,
       pageName + '.html',
     )
-    t.updated -= [720000, 10800000, 86400000][i]
-    t.phase = [3, 2, 5][i]
+    t.updated -= [720000, 10800000, 86400000, 60000][i]
+    t.phase = [3, 2, 5, 0][i]
+    if (i === 3) {
+      t.review = { tree: legacyTree(t.parts), messages: [] }
+    }
     t.event = phases[t.phase]
     t.parts.forEach((p) => {
       if (i === 2 || (!i && !p.kind)) {
@@ -248,6 +324,9 @@ export function save(t: Task, event: string) {
   ) {
     throw Error('版本冲突，请重新核对')
   }
+  if (t.phase === 2 && t.parts.some((p) => p.status !== 'draft')) {
+    t.phase = 3
+  }
   if (t.phase === 3 || t.phase === 4) {
     t.phase = t.parts.every((p) => p.status === 'accepted' && p.accepted === p.version) ? 4 : 3
   }
@@ -255,7 +334,6 @@ export function save(t: Task, event: string) {
   t.updated = Math.max(Date.now(), t.updated + 1)
   persist([t, ...all.filter((x) => x.id !== t.id)])
 }
-const wait = () => new Promise((r) => setTimeout(r, 350))
 const projectRoutes = ['/', '/users', '/roles']
 const pathKey = (value: string) => value.trim().replace(/\/$/, '').toLowerCase()
 export function reservedPaths(projectId: string, existing: string[]) {
@@ -275,30 +353,35 @@ export function routeError(path: string, reserved: Set<string>) {
   return reserved.has(pathKey(path)) ? '该路由已被项目或研发任务占用，请换一个地址' : ''
 }
 export async function project() {
-  if (!mock) {
-    throw Error('外部平台尚未接入，请在开发环境开启 Mock')
-  }
-  await wait()
-  const menus: Menu[] = [
-    { name: 'Home', id: 'home', children: [] },
-    {
-      name: '系统管理',
-      id: 'system',
-      children: ['用户管理', '角色管理'].map((name, i) => ({
-        name,
-        id: 'child' + i,
-        children: [],
-      })),
-    },
-  ]
-  const [tree, routes] = await Promise.all([
-    wait().then(() => (scenario() === 'empty' ? [] : menus)),
-    wait().then(() => [...projectRoutes]),
-  ])
+  const id = 'p1'
+  const result = await loadMenus(id).catch(() => ({
+    tree: [
+      { name: 'Home', id: 'home', path: '/', children: [] },
+      {
+        name: '系统管理',
+        id: 'system',
+        children: ['用户管理', '角色管理'].map((name, i) => ({
+          name,
+          id: 'child' + i,
+          path: projectRoutes[i + 1],
+          children: [],
+        })),
+      },
+    ],
+    paths: [],
+    source: 'mock' as const,
+  }))
   if (scenario() === 'project') {
-    throw Error('菜单加载失败')
+    throw Error('项目加载失败')
   }
-  return { id: 'p1', name: 'auto-dev-ops', tree, routes }
+  const empty = scenario() === 'empty'
+  return {
+    id,
+    name: 'auto-dev-ops',
+    tree: empty ? [] : result.tree,
+    menuSource: empty ? ('mock' as const) : result.source,
+    routes: [...new Set([...projectRoutes, ...result.paths])],
+  }
 }
 export async function html(file: File) {
   if (!/\.html?$/i.test(file.name) || file.size > 2000000) {
@@ -310,49 +393,45 @@ export async function html(file: File) {
   }
   return content
 }
-export async function submit(form: FormData, id: string) {
-  const f = form.get('prototype'),
-    c: Config = JSON.parse(String(form.get('config')))
-  if (
-    !mock ||
-    !(f instanceof File) ||
-    c?.projectId !== 'p1' ||
-    typeof c.pageName !== 'string' ||
-    typeof c.routePath !== 'string' ||
-    typeof c.menu?.name !== 'string' ||
-    !['first', 'before', 'after'].includes(c.menu.position) ||
-    !c.pageName ||
-    !c.menu.name ||
-    !c.routePath.startsWith('/')
-  ) {
-    throw Error('页面信息不完整')
+export async function submit(
+  file: File,
+  c: Config,
+  key: string,
+  info: Awaited<ReturnType<typeof project>>,
+  directory: string,
+) {
+  const error = routeError(c.routePath, reservedPaths(c.projectId, info.routes))
+  if (error) {
+    throw Error(error)
   }
-  const source = await html(f)
-  await wait()
+  const source = await html(file)
+  const { menus, reference } = orderedMenus(info.tree, c, key)
+  const form = new FormData()
+  form.append('prototype', file)
+  form.append('config', JSON.stringify({ ...c, menus, menuSource: info.menuSource }))
   if (scenario() === 'submit') {
     sessionStorage.removeItem('devops-scenario')
     throw Error('提交失败，请重试')
   }
+  const receipt = await createTask(form, key)
+  const id = receipt.taskId
   if (!task(id)) {
-    const error = routeError(c.routePath, reservedPaths(c.projectId, projectRoutes))
-    if (error) {
-      throw Error(error)
+    const next = fresh(c, id, file.name)
+    next.analysisId = typeof receipt.analysisId === 'string' ? receipt.analysisId : ''
+    if (typeof receipt.previewUrl === 'string') {
+      next.analysisPreview = receipt.previewUrl
     }
-    save(fresh(c, id, f.name), '已提交原型')
+    next.menuLocation =
+      c.menu.position === 'first'
+        ? '根菜单首项'
+        : directory + ' / ' + reference + (c.menu.position === 'after' ? ' 后面' : ' 前面')
+    save(next, '已提交原型')
   }
   originals.set(id, source)
   return id
 }
 export function tick(t: Task) {
   const now = Date.now()
-  if (t.phase === 0 && !t.error && now - t.analysis > 1500 && scenario() !== 'timeout') {
-    if (['analysis', 'tree'].includes(scenario() || '')) {
-      t.error = scenario() === 'tree' ? '组件树为空' : '分析失败'
-    } else {
-      t.phase = 1
-    }
-    return t.error || '分析完成'
-  }
   const p = t.parts.find((x) => x.status === 'run' && now - x.start > 3600)
   if (p) {
     p.status = p.fail ? 'failed' : 'preview'

@@ -1,3 +1,4 @@
+import { previewAddress } from '../../../api/review'
 import { useEffect, useRef, useState } from 'react'
 import { html, originals, type Task } from '../../../api'
 import { Original } from '../../../Shell'
@@ -17,10 +18,13 @@ export default function Canvas({
   const [source, load] = useState(originals.get(t.id))
   const [error, msg] = useState('')
   const ref = useRef<HTMLIFrameElement>(null)
-  const url = new URL(t.previewUrl, location.href)
-  const safe =
-    url.origin === location.origin &&
-    url.pathname === import.meta.env.BASE_URL + 'mock-preview/' + t.id
+  let url: URL | undefined
+  try {
+    url = previewAddress(t.previewUrl)
+  } catch {
+    url = undefined
+  }
+  const target = url?.origin
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -30,7 +34,7 @@ export default function Canvas({
     function message(e: MessageEvent) {
       const m = e.data
       if (
-        e.origin !== location.origin ||
+        e.origin !== target ||
         !ref.current ||
         ref.current.contentWindow !== e.source ||
         m?.version !== 1 ||
@@ -57,7 +61,7 @@ export default function Canvas({
       window.removeEventListener('message', message)
       window.removeEventListener('keydown', key)
     }
-  }, [t.id, t.parts, select])
+  }, [t.id, t.parts, select, target])
   useEffect(() => {
     if (state !== '加载中…' || origin) {
       return
@@ -66,19 +70,15 @@ export default function Canvas({
     return () => clearTimeout(timer)
   }, [state, reload, origin])
   useEffect(() => {
-    if (state || origin) {
+    if (state || origin || !target) {
       return
     }
-    function send(type: string, payload: object) {
-      ref.current?.contentWindow?.postMessage(
-        { type, version: 1, taskId: t.id, payload },
-        location.origin,
-      )
+    const send = (type: string, payload: object) => {
+      ref.current?.contentWindow?.postMessage({ type, version: 1, taskId: t.id, payload }, target)
     }
     send('REFRESH_PREVIEW', {})
     send('SELECT_COMPONENT', { componentId: full ? '' : id })
-    send('PREVIEW_LAYOUT', { layout: t.layout })
-  }, [t.updated, t.layout, t.id, id, full, state, origin])
+  }, [t.updated, t.id, id, full, state, origin, target])
   function refresh() {
     ready('加载中…')
     set((v) => v + 1)
@@ -136,7 +136,7 @@ export default function Canvas({
             {error}
           </div>
         )
-      ) : safe ? (
+      ) : url ? (
         <>
           {state && (
             <p className="pad">

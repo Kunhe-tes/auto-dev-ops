@@ -96,7 +96,7 @@ export default function Dashboard() {
             <span>操作</span>
           </div>
           {tasks.map((t) => (
-            <Link key={t.id} to={'/development/' + t.id}>
+            <Link key={t.id} to={'/development/' + t.id + (t.phase === 0 ? '/review' : '')}>
               <span>
                 <svg width="32" height="32" viewBox="0 0 32 32">
                   <rect width="32" height="32" rx="8" fill="#eef4ff" />
@@ -111,7 +111,9 @@ export default function Dashboard() {
               </span>
               <span>auto-dev-ops</span>
               <span>
-                <small className={'phase p' + t.phase}>{phases[t.phase]}</small>
+                <small className={'phase p' + t.phase}>
+                  {t.phase === 0 ? '拆分确认' : phases[t.phase]}
+                </small>
               </span>
               <span>
                 {new Date(t.updated).toLocaleString('zh-CN', {
